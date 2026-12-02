@@ -8,7 +8,8 @@
  *
  * <a href="/services/consultation" data-consultation-open>Book a consultation</a>
  *
- * TODO: forms backend is still an open decision (see CLAUDE.md). Until it is
+ * TODO(forms/contact-form-endpoint): the email vendor is decided (see
+ * docs/services/email.md) but the endpoint is not built. Until it is
  * wired up, submit only validates and shows the confirmation — NOTHING IS SENT.
  * Do not ship to production in this state.
  */
@@ -280,7 +281,8 @@ const optional = "font-normal text-sherwood-forest-soft";
       if (event.target === dialog) dialog.close();
     });
 
-    // TODO: send to the forms backend once chosen. For now: validate, then
+    // TODO(forms/contact-form-endpoint): send to the endpoint once built.
+    // For now: validate, then
     // show the confirmation. Nothing is submitted anywhere.
     form?.addEventListener("submit", (event) => {
       event.preventDefault();

@@ -26,7 +26,7 @@ When they change, update both this file and the data files.
 ## Products
 
 - **Trees:** fruit trees to evergreens (e.g. Apple, Spring Snow Crab)
-- **Shrubs:** TODO
+- **Shrubs:** not listed yet (`docs/todo/products/shrubs-list.md`)
 - **Perennials:** e.g. Stella D'oro Daylily, Vanilla Strawberry Hydrangea
 - No online ordering. Tree pricing and inventory: customers call.
 
@@ -71,9 +71,16 @@ When they change, update both this file and the data files.
 - Astro 7 + Tailwind CSS v4 (Vite plugin, no `tailwind.config.js`) + MDX
 - Runtime and package manager: Bun (Node ≥ 22.23.4 also required)
 - Hosting: Cloudflare Workers static assets (`wrangler.jsonc` serves `./dist`)
-- Fully static output: no SSR adapter, no API routes, no content collections yet
-- Content source: TODO (`docs/content-source.md` is planned but not written yet)
-- Forms: TODO (`docs/forms.md` is planned but not written yet)
+- Fully static output: no SSR adapter, no API routes. One content collection, `todos` (dev-only, see Project TODOs)
+- Content source: undecided (`docs/todo/content/content-source.md`)
+- Forms: not wired up yet (`docs/todo/forms/`). Email: decided, Cloudflare Email
+  Sending (contact form) + Brevo Free (marketing); see
+  `docs/services/email.md`. A contact-form endpoint will need a server route
+  or Worker, which conflicts with "fully static" above.
+- Email: inbound mail for `info@sherwoodnurseries.ca` stays on the client's
+  GoDaddy mailbox; the site only sends. **Do not enable Cloudflare Email
+  Routing** on the root domain (it replaces the MX records and breaks the
+  mailbox).
 
 ## Commands
 
@@ -195,7 +202,8 @@ Use a real `href` on links as a no-JS fallback where one exists.
 ## Known issues and leftovers
 
 - `BookConsultationForm` only validates and shows a confirmation. Nothing is
-  sent. Do not ship to production until a forms backend is chosen.
+  sent. Do not ship to production until a forms backend is chosen
+  (`docs/todo/forms/contact-form-endpoint.md`).
 - `src/ui/icon/Icon.astro` imports `@/icons/registry`, which doesn't exist, so
   anything importing it (e.g. `social-media/Linker.astro`) would break the build.
 - Not used anywhere: `SiteHeader.astro`, `navigation/`, `Catalog.astro`,
@@ -212,8 +220,14 @@ Use a real `href` on links as a no-JS fallback where one exists.
 - `index.astro` has an empty `<main>`; the home page is currently just the hero.
 - Header rework plan: `docs/plans/header-rework.md`.
 
-## Open decisions
+## Project TODOs
 
-- TODO: price list as PDF vs plant data
-- TODO: Plant Finder implementation
-- TODO: contact form destination
+All TODO items live in `docs/todo/<category>/<item>.md` (one file per item,
+with priority, status and affected files; format in `docs/todo/README.md`).
+Browse them in `bun dev` at `/todos`; the page is dev-only and is not built.
+
+- Code comments use `TODO(category/slug)` so they trace back to an item.
+- When you find, start or finish work, add or update the item file. Do not keep
+  TODO lists in other docs.
+- Decided: contact form via Cloudflare Email Sending to `info@`; marketing via
+  Brevo Free (`docs/services/email.md`).

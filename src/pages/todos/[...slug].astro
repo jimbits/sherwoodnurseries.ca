@@ -1,0 +1,206 @@
+---
+/**
+ * /todos — DEV-ONLY project TODO board. Reads the `todos` content collection
+ * (docs/todo/<category>/<item>.md, see docs/todo/README.md), groups items by
+ * category folder and sorts by priority, then status.
+ *
+ * It is a rest route so `getStaticPaths` can return nothing in production:
+ * the page exists under `bun dev` and is NOT built into the public site.
+ * Filter chips use data-filter-* attributes (script at the bottom).
+ */
+import { getCollection, render } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import Badge from "@/ui/badge/Badge.astro";
+import { todoPriorities, todoStatuses } from "@/content.config";
+
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{ params: { slug: undefined } }] : [];
+}
+
+type Variant = "default" | "secondary" | "outline" | "info" | "warning" | "destructive";
+
+const priorityVariant: Record<(typeof todoPriorities)[number], Variant> = {
+  urgent: "destructive",
+  high: "warning",
+  medium: "info",
+  low: "secondary",
+  minor: "outline",
+};
+const statusVariant: Record<(typeof todoStatuses)[number], Variant> = {
+  draft: "outline",
+  pending: "secondary",
+  "in-progress": "info",
+  blocked: "warning",
+  completed: "default",
+  dropped: "outline",
+};
+const closed = ["completed", "dropped"];
+
+const entries = await getCollection("todos");
+const items = await Promise.all(
+  entries.map(async (entry) => ({
+    ...entry,
+    category: entry.id.split("/")[0],
+    Content: (await render(entry)).Content,
+  })),
+);
+
+const rank = (item: (typeof items)[number]) =>
+  todoPriorities.indexOf(item.data.priority) * 10 + todoStatuses.indexOf(item.data.status);
+
+const categories = [...new Set(items.map((item) => item.category))].sort();
+const groups = categories.map((name) => {
+  const all = items.filter((item) => item.category === name).sort((a, b) => rank(a) - rank(b));
+  return {
+    name,
+    open: all.filter((item) => !closed.includes(item.data.status)),
+    done: all.filter((item) => closed.includes(item.data.status)),
+  };
+});
+
+const openCount = items.filter((item) => !closed.includes(item.data.status)).length;
+---
+
+<Layout hero={false} title="Project TODOs (dev only)" noindex>
+  <main class="bg-page px-4 py-12 text-ink sm:px-8">
+    <div class="mx-auto max-w-4xl">
+      <h1 class="text-3xl font-bold tracking-tight">Project TODOs</h1>
+      <p class="mt-2 text-muted">
+        Dev only. {openCount} open of {items.length}. Edit files in <code>docs/todo/</code>; format in
+        <code>docs/todo/README.md</code>.
+      </p>
+
+      <div class="mt-6 flex flex-wrap gap-2" data-todo-filters>
+        <span class="text-sm text-muted">Priority:</span>
+        {
+          todoPriorities.map((value) => (
+            <button
+              type="button"
+              class="rounded-pill border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-white"
+              aria-pressed="false"
+              data-filter-priority={value}
+            >
+              {value}
+            </button>
+          ))
+        }
+        <span class="ml-4 text-sm text-muted">Status:</span>
+        {
+          todoStatuses
+            .filter((value) => !closed.includes(value))
+            .map((value) => (
+              <button
+                type="button"
+                class="rounded-pill border border-border px-3 py-1 text-sm aria-pressed:bg-primary aria-pressed:text-white"
+                aria-pressed="false"
+                data-filter-status={value}
+              >
+                {value}
+              </button>
+            ))
+        }
+      </div>
+
+      {
+        items.length === 0 && (
+          <p class="mt-10 rounded-md border border-border bg-surface p-6">
+            No items found. <code>docs/</code> is gitignored, so this only works on the machine that has it.
+          </p>
+        )
+      }
+
+      {
+        groups.map((group) => (
+          <section class="mt-10" data-todo-category>
+            <h2 class="flex items-baseline gap-3 border-b border-border pb-2 text-xl font-bold capitalize">
+              {group.name.replace(/-/g, " ")}
+              <span class="text-sm font-normal text-muted">{group.open.length} open</span>
+            </h2>
+
+            <ul class="mt-4 grid gap-3">
+              {group.open.map((item) => (
+                <li
+                  class="rounded-md border border-border bg-surface p-4"
+                  data-todo-item
+                  data-priority={item.data.priority}
+                  data-status={item.data.status}
+                >
+                  <details>
+                    <summary class="flex cursor-pointer flex-wrap items-center gap-2">
+                      <Badge variant={priorityVariant[item.data.priority]} size="md">
+                        {item.data.priority}
+                      </Badge>
+                      <Badge variant={statusVariant[item.data.status]} size="md">
+                        {item.data.status}
+                      </Badge>
+                      <span class="font-semibold">{item.data.title}</span>
+                    </summary>
+                    <div class="mt-3 space-y-3 text-sm">
+                      <div class="prose-sm max-w-none [&_code]:rounded [&_code]:bg-primary-tint [&_code]:px-1 [&_p]:my-2 [&_ul]:list-disc [&_ul]:pl-5">
+                        <item.Content />
+                      </div>
+                      {item.data.files.length > 0 && (
+                        <p class="text-muted">
+                          <strong>Files:</strong> {item.data.files.join(", ")}
+                        </p>
+                      )}
+                      {item.data.refs.length > 0 && (
+                        <p class="text-muted">
+                          <strong>See:</strong> {item.data.refs.join(", ")}
+                        </p>
+                      )}
+                      <p class="text-muted">
+                        <code>docs/todo/{item.id}.md</code>
+                      </p>
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+
+            {group.done.length > 0 && (
+              <details class="mt-4">
+                <summary class="cursor-pointer text-sm text-muted">
+                  Completed / dropped ({group.done.length})
+                </summary>
+                <ul class="mt-2 grid gap-1 text-sm text-muted">
+                  {group.done.map((item) => (
+                    <li>
+                      <Badge variant={statusVariant[item.data.status]}>{item.data.status}</Badge>{" "}
+                      {item.data.title}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        ))
+      }
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // Filter chips: an item shows when it matches every active chip group.
+  const bar = document.querySelector("[data-todo-filters]");
+  const active = { priority: new Set<string>(), status: new Set<string>() };
+
+  function apply() {
+    document.querySelectorAll<HTMLElement>("[data-todo-item]").forEach((el) => {
+      const okPriority = !active.priority.size || active.priority.has(el.dataset.priority ?? "");
+      const okStatus = !active.status.size || active.status.has(el.dataset.status ?? "");
+      el.hidden = !(okPriority && okStatus);
+    });
+  }
+
+  bar?.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (!button) return;
+    const kind = button.dataset.filterPriority ? "priority" : "status";
+    const value = button.dataset.filterPriority ?? button.dataset.filterStatus ?? "";
+    const on = button.getAttribute("aria-pressed") !== "true";
+    button.setAttribute("aria-pressed", String(on));
+    on ? active[kind].add(value) : active[kind].delete(value);
+    apply();
+  });
+</script>
